@@ -75,10 +75,18 @@ Mã sinh viên: 2A202603409
 
 ## Bài 6 · Log sampling
 
-1. 
-2. 
-3. 
-4. 
+1. **Mức giảm volume đo được và lý do thấp hơn mức 10-100x trên slide:**
+   - Từ `50,000` log giảm xuống còn `8,538` log, tức giảm **5.9x** (giữ trọn `98/98` log ERROR; chi phí cho 1M log/ngày giảm từ `$2.10/ngày` xuống `$0.36/ngày`).
+   - **Lý do thấp hơn 10-100x:** Trong tập giả lập này, tỉ lệ trace bất thường phải giữ 100% khá cao (`567/5,000` trace = **11.3%**, gồm 5% WARN, 2% ERROR, 3% chậm > 10s và 1% cost > $1), riêng nhóm này đã chiếm 11.3% tổng số log. Cộng thêm 10% INFO của nhóm bình thường (~5.3% tổng log) nên tổng giữ lại là 17.1% (chỉ giảm ~5.9x). Trên production ổn định, tỉ lệ lỗi/chậm thường dưới 1-2% và tỷ lệ sample INFO/DEBUG thấp hơn nên mới đạt 10-100x.
+2. **Vì sao dùng chung một `bucket(trace_id)` cho mọi log của một trace thay vì tung đồng xu riêng từng log:**
+   - Nếu tung đồng xu riêng từng log, một trace gồm 10 bước sẽ bị "răng cưa" (chỉ giữ lẻ tẻ 1-2 bước giữa chừng, mất đầu mất đuôi), không thể đọc hiểu chuỗi suy luận hay chuỗi tool call của agent khi debug.
+   - Dùng `bucket(trace_id)` đảm bảo **tính nhất quán theo trace (trace-level consistency)**: đã giữ trace nào thì giữ đủ toàn bộ log INFO (hoặc cả DEBUG) của trace đó để tái dựng trọn vẹn luồng chạy.
+3. **Head sampling sẽ bỏ sót gì đối với hai luật "chậm hơn 10s" và "cost > $1":**
+   - **Head sampling** phải quyết định giữ hay bỏ ngay lúc request vừa bắt đầu, khi đó hệ thống **chưa thể biết** trace này sẽ chạy mất bao lâu hay gọi bao nhiêu vòng lặp/token (nên chưa biết latency > 10s hay cost > $1).
+   - Kết quả là head sampling sẽ **bỏ sót khoảng 90% các trace chậm bất thường và các trace tiêu tiền bất thường (outlier)** (chỉ vô tình giữ lại được phần nhỏ rơi vào bucket 10%). Cần **tail sampling** (đợi trace kết thúc rồi mới quyết định) để giữ đủ 100% các outlier này.
+4. **Chỉnh policy khi đội debug cần xem pattern của request bình thường mà không vỡ ngân sách log:**
+   - Giữ nguyên sample thấp ở mức toàn cục, chỉ **tăng tạm thời tỉ lệ sample (hoặc bật debug) theo phạm vi hẹp có điều kiện**: ví dụ chỉ tăng cho 1 `feature` cụ thể, 1 `tenant`/`user_id` test, hoặc chỉ áp dụng trong một khung thời gian ngắn (time-boxed 1-2 giờ) với mức trần rate limit (ví dụ tối đa 100 trace/phút).
+   - Ngoài ra có thể **rút trích metrics/summary nhẹ** (latency, token, số bước, tool names) từ 100% trace thay vì index toàn bộ payload log nặng.
 
 ## Bài 7 · Cut-validation gate
 

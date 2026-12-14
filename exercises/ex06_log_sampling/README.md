@@ -15,7 +15,7 @@ Mở `sampler.py` và điền 5 chỗ TODO:
 |---|---|---|
 | 1 | `must_keep_trace` | Tail sampling: giữ trace có ERROR/WARN, chậm hơn 10s, hoặc cost > $1 |
 | 2 | `keep_log` | Trace bình thường: 10% INFO, 1% DEBUG theo `bucket(trace_id)` |
-| 3 | `apply_policy` | Danh sách log được giữ |
+| 3 | `` | Danh sách log được giữ |
 | 4 | `log_cost` | Cost ingest theo GB + index theo event (giá niêm yết Datadog trong slide) |
 | 5 | `summarize` | Tổng log, log giữ lại, mức giảm, số ERROR giữ được |
 
