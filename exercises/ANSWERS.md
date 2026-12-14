@@ -61,10 +61,17 @@ Mã sinh viên: 2A202603409
 
 ## Bài 5 · Semantic-cache trap
 
-1. 
-2. 
-3. 
-4. (tuỳ chọn)
+1. **False-hit rate ở ngưỡng 0.85 và hậu quả:**
+   - Ở ngưỡng `0.85` (không có guard), hệ thống có `8 hits` nhưng tới `7 false hits` (chỉ `1 true hit`), tức **false-hit rate = 87.5%**. Khi bật `entity_guard`, `false hits` giảm về `0`.
+   - **Hậu quả cho khách hàng:** Trả sai thông tin cá nhân/đơn hàng (ví dụ: lấy trạng thái đơn của người khác trả cho khách, đọc nhầm số điện thoại hoặc mã giảm giá), vừa gây sai nghiệp vụ vừa có nguy cơ **rò rỉ dữ liệu giữa các khách hàng (data leakage / privacy breach)**.
+2. **Vì sao tăng ngưỡng lên 0.95 không phải là lời giải tốt:**
+   - Ở ngưỡng `0.95`, số hit trên tập này tụt về **`0 hits` (`hit_rate = 0%`)**: các cặp paraphrase hợp lệ bị chặn hết, khiến cache không tiết kiệm được gì mà vẫn tốn chi phí tính embedding và tra cứu.
+   - Ngược lại, với các câu hỏi dài chỉ khác 1-2 chữ số ở mã đơn, điểm similarity vẫn có thể vượt `0.95` nên tăng ngưỡng cao vẫn không đảm bảo loại bỏ hoàn toàn false hit.
+3. **Các khác biệt mà `entity_guard` (dựa trên chữ số) sẽ bỏ sót:**
+   - Từ phủ định hoặc đối nghĩa làm đảo ngược ý (ví dụ: "đã thanh toán" và "chưa thanh toán", "có" và "không").
+   - Thực thể không chứa số: tên sản phẩm, tên người, địa điểm, ngày tháng viết bằng chữ ("tháng Mười" và "tháng Mười Một", "hôm qua" và "hôm nay").
+   - Ngữ cảnh người dùng / trạng thái phiên (ví dụ hai khách khác nhau cùng hỏi "đơn gần nhất của tôi giao chưa?" có cùng tập entity rỗng nhưng đáp án hoàn toàn khác nhau, cần tách cache theo `user_id`/`tenant`).
+4. (tuỳ chọn) Với embedding ngữ nghĩa thật (như Gemini), các cặp paraphrase có điểm cao hơn, nhưng các cặp near-miss chỉ khác mã đơn hoặc số điện thoại cũng có similarity rất cao (thường 0.95 đến 0.99 vì embedding ngữ nghĩa tập trung vào ý định câu chứ không phân biệt mã số). Do đó **bẫy near-miss nặng hơn** nếu chỉ dựa vào ngưỡng cosine mà không có guard theo entity và phạm vi người dùng.
 
 ## Bài 6 · Log sampling
 
