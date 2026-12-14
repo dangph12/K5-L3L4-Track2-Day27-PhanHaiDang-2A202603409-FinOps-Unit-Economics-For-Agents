@@ -47,10 +47,17 @@ Mã sinh viên: 2A202603409
 
 ## Bài 4 · Prompt caching
 
-1. 
-2. 
-3. 
-4. (tuỳ chọn)
+1. **Hit rate hoà vốn (Sonnet 5.5) và khi nào dùng TTL 1 giờ:**
+   - **TTL 5 phút:** `20.8%` (`0.25 / 1.20`).
+   - **TTL 1 giờ:** `51.3%` (`1.00 / 1.95`).
+   - **Khi nào nên trả thêm cho TTL 1 giờ:** Khi khoảng cách giữa các request dùng chung prefix thường dài hơn 5 phút nhưng dưới 1 giờ (ví dụ traffic thưa, phiên làm việc kéo dài của người dùng, hoặc agent chạy định kỳ cách nhau 10-45 phút). Khi đó TTL 5 phút liên tục bị hết hạn (miss), còn TTL 1 giờ giữ được cache nóng với hit rate vượt xa mức hoà vốn 51.3%.
+2. **Vì sao layout "order ID lên đầu" làm hit rate gần về 0 mà vẫn tốn write premium:**
+   - Prefix cache chỉ tái sử dụng được phần token **khớp chính xác từ đầu prompt**. Khi đặt `order_id` (thay đổi theo từng đơn) lên đầu, ngay đoạn đầu đã khác nhau nên toàn bộ 8,000 token ổn định phía sau (`system`, `policy`, `tools`) đều không thể khớp (`shared_prefix_tokens = 0`; trong 10 request mô phỏng chỉ đạt `2 hit / 8 miss` so với `9 hit / 1 miss` khi đặt prefix ổn định lên trước).
+   - Vì cache breakpoint vẫn bật, mỗi lần miss hệ thống vẫn ghi lại toàn bộ prefix vào cache và thu **write premium** (`1.25x` với TTL 5m hoặc `2.0x` với TTL 1h), khiến chi phí đắt hơn cả khi không bật cache.
+3. **Tỉ trọng output sau khi cache và đòn bẩy tiếp theo:**
+   - Ở cấu hình cache hit 80% trên Sonnet 5.5 (`$0.01004/request`, giảm từ `$0.0214/request`), riêng 500 output tokens tốn `$0.00500`, chiếm **49.8%** (gần một nửa) tổng chi phí request.
+   - **Đòn bẩy tiếp theo:** Tối ưu **output tokens** (ép định dạng trả lời ngắn gọn, dùng JSON/structured output, đặt `max_tokens`, hạn chế reasoning tokens không cần thiết) kết hợp **routing/cascade** đẩy các câu hỏi đơn giản sang model rẻ hơn (Haiku).
+4. (tuỳ chọn) Không thực hiện phần tuỳ chọn trên llama.cpp.
 
 ## Bài 5 · Semantic-cache trap
 
