@@ -30,10 +30,20 @@ Mã sinh viên: 2A202603409
 
 ## Bài 3 · Routing & cascade theo Pareto
 
-1. 
-2. 
-3. 
-4. 
+1. **Ngưỡng được chọn với gate 90% (khi `human_cost_usd=0`):**
+   - Ngưỡng được chọn là **`0.6`** (tỉ lệ escalate `17.4%`, resolution rate `90.5%`, cost `$0.00199/resolved`).
+   - So với baseline gọi thẳng Sonnet (`98.3%` resolution, `$0.00819/resolved`), ngưỡng `0.6` tiết kiệm được **75.6%** cost per resolved ticket.
+2. **Khi chạy lại với `human_cost_usd=1.5`:**
+   - Ngưỡng tối ưu trong danh sách quét nhảy từ `0.6` lên **`1.0`** (`$0.03454/resolved`, resolution `98.3%`), trong khi ngưỡng `0.6` vọt lên `$0.15945/resolved`. Thực tế gọi thẳng Sonnet (`$0.03413/resolved`) lúc này còn rẻ hơn cả cascade.
+   - **Lý do:** Chi phí cho mỗi ticket thất bại (`$1.50`) lớn hơn chi phí gọi Sonnet (~`$0.008`) gần 200 lần. Chỉ cần để lọt thêm vài phần trăm ticket sai ở ngưỡng thấp (từ `98.3%` xuống `90.5%`), chi phí escalate sang người tăng vọt và áp đảo hoàn toàn khoản tiền tiết kiệm được nhờ dùng Haiku.
+3. **Ngưỡng nào cascade đắt hơn gọi thẳng Sonnet:**
+   - Với `human_cost_usd=0`, cascade đắt hơn gọi thẳng Sonnet ở ngưỡng **`1.0`** (`$0.00859/resolved` so với `$0.00819/resolved`).
+   - **Giải thích:** Ở ngưỡng `1.0`, 100% ticket đều bị escalate lên Sonnet. Vì cơ chế cascade **trả cả hai lần call** (luôn tốn tiền gọi Haiku trước rồi mới gọi thêm Sonnet), tổng chi phí bằng `cost(Haiku) + cost(Sonnet)`, luôn đắt hơn gọi thẳng Sonnet trong khi resolution rate không đổi (`98.3%`).
+4. **Cần kiểm thêm gì trước khi đưa ngưỡng vào production:**
+   - **Calibration của confidence trên traffic thật:** Kiểm tra xem điểm tự tin của Haiku có bị "tự tin sai" (overconfident) trên dữ liệu thực tế khác phân phối giả lập hay không.
+   - **Độ trễ (p95 latency và TTFT):** Các ticket bị escalate phải chờ nối tiếp 2 lần gọi model nên dễ vượt SLA độ trễ.
+   - **Chất lượng theo từng phân khúc (slice):** Đảm bảo không có nhóm ticket quan trọng/nhạy cảm nào bị tụt chất lượng sâu dù mức trung bình chung vẫn đạt 90%.
+   - **Shadow mode / Canary rollout:** Chạy thử trên một phần nhỏ traffic thật và theo dõi drift trước khi bật toàn bộ.
 
 ## Bài 4 · Prompt caching
 
