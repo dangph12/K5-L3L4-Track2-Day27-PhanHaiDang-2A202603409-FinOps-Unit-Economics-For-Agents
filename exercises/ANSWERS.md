@@ -90,7 +90,15 @@ Mã sinh viên: 2A202603409
 
 ## Bài 7 · Cut-validation gate
 
-1. 
-2. 
-3. 
-4.
+1. **Ứng viên rẻ nhất và lý do bị loại:**
+   - Ứng viên rẻ nhất là **`cut_haiku_only.json` (100% Haiku 5.5)**, giảm tới **-94%** cost per resolved ticket (p95 latency `1900 ms`, p95 TTFT `300 ms`).
+   - Nó vẫn bị loại vì fail cả 2 kiểm tra chất lượng: **`eval_below_min`** và **`eval_regression`** (`eval_score` tụt xuống `0.818`, thấp hơn mức tối thiểu `0.90` và giảm `0.102` so với baseline `0.920`, vượt quá mức sụt giảm cho phép). Cắt chi phí bằng cách phá vỡ chất lượng sẽ làm tăng escalation và mất khách hàng.
+2. **Cách giữ phần lớn tiết kiệm của scale-to-zero mà vẫn qua SLO TTFT:**
+   - `cut_scale_to_zero.json` tiết kiệm `-17%` và giữ nguyên eval `0.920`, nhưng bị fail **`latency_p95` (`9400 ms`)** và **`ttft_p95` (`8900 ms`)** do cold start khi đánh thức GPU từ 0.
+   - **Giải pháp:** Dùng **hybrid fallback / warm-up**: tắt GPU self-hosted ban đêm (scale-to-zero để giữ phần lớn khoản tiết kiệm) nhưng **chuyển (route) các request đầu tiên trong lúc chờ GPU warm-up sang API serverless** (Anthropic/OpenAI), hoặc dùng **scheduled pre-warming** bật sẵn 1 replica nhỏ trước khung giờ có traffic. Nhờ đó người dùng không bao giờ phải chờ 8.9 giây cold start.
+3. **Vì sao gate phải fail khi cost không giảm (`cut_prefix_order_id_first.json`):**
+   - Ứng viên này có cost **tăng thêm +11%** (do bật cache nhưng đặt `order_id` lên đầu làm miss liên tục và phải trả write premium).
+   - Mục đích của một lần "cost cut" là giảm chi phí trong khi giữ nguyên chất lượng/SLO. Nếu thay đổi làm tăng phức tạp vận hành mà **không giảm (hoặc thậm chí tăng) chi phí**, gate phải chặn lại ngay để phát hiện sớm lỗi cấu hình (như đặt sai thứ tự prefix) và tránh ship một thay đổi vô ích hoặc phản tác dụng lên production.
+4. **Vị trí gắn script trong quy trình và quyền override:**
+   - **Vị trí gắn:** Gắn làm bước bắt buộc trong **CI/CD pipeline** trước khi merge PR thay đổi cấu hình model/router/prompt-cache/infra, và chạy lại ở **staging / shadow-eval gate** trước khi promote cấu hình mới ra production.
+   - **Ai được quyền override:** Không để cá nhân dev tự tắt gate. Chỉ **Tech Lead / Engineering Manager kết hợp với Product Owner (và FinOps owner nếu liên quan ngân sách)** mới được quyền override có lý do ghi nhận rõ ràng (audit trail) và thời hạn khắc phục (ví dụ trong tình huống khẩn cấp cần cắt giảm khẩn cấp do sự cố hạn mức/provider).
